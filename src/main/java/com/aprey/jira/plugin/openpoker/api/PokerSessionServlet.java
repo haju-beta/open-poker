@@ -22,6 +22,7 @@ package com.aprey.jira.plugin.openpoker.api;
 import com.aprey.jira.plugin.openpoker.persistence.PersistenceService;
 import com.google.common.collect.ImmutableMap;
 import java.io.IOException;
+import java.util.Objects;
 import javax.inject.Inject;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
@@ -52,7 +53,7 @@ public class PokerSessionServlet extends HttpServlet {
         final String issueId = req.getParameter("issueId");
         final SessionAction action = getAction(req.getParameter("action"));
 
-        actionProcessorMap.get(action).process(persistenceService, req, issueId);
+        Objects.requireNonNull(actionProcessorMap.get(action)).process(persistenceService, req, issueId);
 
         resp.sendRedirect(req.getContextPath() + "/browse/" + issueId);
     }
