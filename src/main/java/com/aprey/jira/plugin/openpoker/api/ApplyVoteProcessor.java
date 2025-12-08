@@ -22,23 +22,20 @@ package com.aprey.jira.plugin.openpoker.api;
 import com.aprey.jira.plugin.openpoker.persistence.PersistenceService;
 import com.atlassian.jira.user.ApplicationUser;
 import com.atlassian.jira.user.util.UserManager;
-import com.atlassian.plugin.spring.scanner.annotation.component.Scanned;
-import com.atlassian.plugin.spring.scanner.annotation.imports.ComponentImport;
 import java.util.Optional;
 import javax.inject.Inject;
-import javax.inject.Named;
 import javax.servlet.http.HttpServletRequest;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
 
-@Named
-@Scanned
-@Slf4j
+@Component
 public class ApplyVoteProcessor implements ActionProcessor {
+    private static final Logger log = LoggerFactory.getLogger(ApplyVoteProcessor.class);
 
     private static final String ESTIMATE_FILED = "finalEstimateId";
     private static final String USER_ID_FIELD = "userId";
 
-    @ComponentImport
     private final UserManager userManager;
 
     @Inject

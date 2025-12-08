@@ -21,12 +21,10 @@ package com.aprey.jira.plugin.openpoker.persistence;
 
 import com.aprey.jira.plugin.openpoker.Deck;
 import com.aprey.jira.plugin.openpoker.EstimationUnit;
-import com.atlassian.plugin.spring.scanner.annotation.component.Scanned;
 import com.google.common.collect.ImmutableMap;
-import javax.inject.Named;
+import org.springframework.stereotype.Component;
 
-@Scanned
-@Named
+@Component
 public class EstimationDeckService {
     private final ImmutableMap<EstimationUnit, Deck> unitToDeckMap
             = ImmutableMap.<EstimationUnit, Deck>builder()

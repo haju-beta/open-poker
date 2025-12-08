@@ -83,6 +83,11 @@
         <description>Rest resource for</description>
     </rest>
 
+    <rest-migration key="${project.name}-rest-migration">
+        <restrict application="jira" version="[10,)"/>
+        <rest-v2/>
+    </rest-migration>
+
     <web-section key="openpoker-section" name="Openpoker" location="admin_plugins_menu" weight="80">
         <label key="Openpoker"/>
     </web-section>
@@ -101,4 +106,52 @@
             </action>
         </actions>
     </webwork1>
+
+    <velocity-allowlist key="${project.name}-velocity-allowlist">
+        <method>com.aprey.jira.plugin.openpoker.api.EstimateDTO#getEstimator()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.EstimateDTO#getGrade()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.EstimateDTO#getGradeId()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.EstimationViewDTO#getEstimates()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.EstimationViewDTO#getEstimationGrades()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.EstimationViewDTO#isAlreadyVoted()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.EstimationViewDTO#isApplicableGrades()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.EstimationViewDTO#getAverageEstimateId()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.SessionDTO#getStatus()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.SessionDTO#getEstimators()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.SessionViewDTO#getSession()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.SessionViewDTO#getModerator()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.SessionViewDTO#getEstimation()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.SessionViewDTO#getCurrentScale()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.UserDTO#getUsername()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.UserDTO#getDisplayName()</method>
+        <method>com.aprey.jira.plugin.openpoker.api.UserDTO#getAvatarUrl()</method>
+        <method>com.aprey.jira.plugin.openpoker.persistence.ClassicPlanning#getId()</method>
+        <method>com.aprey.jira.plugin.openpoker.persistence.ClassicPlanning#getValue()</method>
+        <method>com.aprey.jira.plugin.openpoker.persistence.ClassicPlanning#isApplicable()</method>
+        <method>com.aprey.jira.plugin.openpoker.persistence.FibonacciNumber#getId()</method>
+        <method>com.aprey.jira.plugin.openpoker.persistence.FibonacciNumber#getValue()</method>
+        <method>com.aprey.jira.plugin.openpoker.persistence.FibonacciNumber#isApplicable()</method>
+        <method>com.aprey.jira.plugin.openpoker.persistence.FistToFive#getId()</method>
+        <method>com.aprey.jira.plugin.openpoker.persistence.FistToFive#getValue()</method>
+        <method>com.aprey.jira.plugin.openpoker.persistence.FistToFive#isApplicable()</method>
+        <method>com.aprey.jira.plugin.openpoker.persistence.LinearSequence#getId()</method>
+        <method>com.aprey.jira.plugin.openpoker.persistence.LinearSequence#getValue()</method>
+        <method>com.aprey.jira.plugin.openpoker.persistence.LinearSequence#isApplicable()</method>
+        <method>com.aprey.jira.plugin.openpoker.persistence.TshirtSize#getId()</method>
+        <method>com.aprey.jira.plugin.openpoker.persistence.TshirtSize#getValue()</method>
+        <method>com.aprey.jira.plugin.openpoker.persistence.TshirtSize#isApplicable()</method>
+        <method>com.aprey.jira.plugin.openpoker.SessionStatus#getName()</method>
+        <method>com.aprey.jira.plugin.openpoker.PokerSession#getModerator()</method>
+        <method>com.aprey.jira.plugin.openpoker.PokerSession#getIssueId()</method>
+        <method>com.aprey.jira.plugin.openpoker.PokerSession#getStatus()</method>
+        <method>com.aprey.jira.plugin.openpoker.PokerSession#getCompletionDate()</method>
+        <method>com.aprey.jira.plugin.openpoker.PokerSession#getEstimationGrades()</method>
+        <method>com.aprey.jira.plugin.openpoker.PokerSession#getEstimates()</method>
+        <method>com.aprey.jira.plugin.openpoker.PokerSession#getEstimationUnit()</method>
+        <method>com.aprey.jira.plugin.openpoker.Estimate#getEstimator()</method>
+        <method>com.aprey.jira.plugin.openpoker.Estimate#getGrade()</method>
+        <method>com.aprey.jira.plugin.openpoker.Estimate#getGradeId()</method>
+        <method>com.aprey.jira.plugin.openpoker.EstimationScale#getName()</method>
+        <method>com.aprey.jira.plugin.openpoker.EstimationScale#getEstimationUnit()</method>
+    </velocity-allowlist>
 </atlassian-plugin>

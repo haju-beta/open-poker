@@ -26,32 +26,26 @@ import com.atlassian.jira.issue.IssueInputParameters;
 import com.atlassian.jira.issue.IssueManager;
 import com.atlassian.jira.issue.fields.CustomField;
 import com.atlassian.jira.user.ApplicationUser;
-import com.atlassian.plugin.spring.scanner.annotation.component.Scanned;
-import com.atlassian.plugin.spring.scanner.annotation.imports.ComponentImport;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
 import java.text.DecimalFormat;
 import java.util.Objects;
 import java.util.Optional;
 import javax.inject.Inject;
-import javax.inject.Named;
-import lombok.extern.slf4j.Slf4j;
 
-@Slf4j
-@Scanned
-@Named
+@Component
 public class IssueServiceFacade {
-
+    private static final Logger log = LoggerFactory.getLogger(IssueServiceFacade.class);
     private static final String STORY_POINT_FILED_NAME = "Story Points";
 
-    @ComponentImport
     private final CustomFieldManager customFieldManager;
-    @ComponentImport
     private final IssueService issueService;
-    @ComponentImport
     private final IssueManager issueManager;
 
     @Inject
-    public IssueServiceFacade(CustomFieldManager customFieldManager, IssueService issueService,
-                              IssueManager issueManager) {
+    public IssueServiceFacade(CustomFieldManager customFieldManager, IssueService issueService, IssueManager issueManager) {
         this.customFieldManager = customFieldManager;
         this.issueService = issueService;
         this.issueManager = issueManager;

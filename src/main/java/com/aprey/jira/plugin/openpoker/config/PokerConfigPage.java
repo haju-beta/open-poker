@@ -9,6 +9,8 @@ import com.atlassian.jira.project.Project;
 import com.atlassian.jira.security.request.RequestMethod;
 import com.atlassian.jira.security.request.SupportedMethods;
 import com.atlassian.jira.web.action.JiraWebActionSupport;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import webwork.action.Action;
 import webwork.action.ServletActionContext;
 
@@ -17,6 +19,7 @@ import static com.aprey.jira.plugin.openpoker.api.config.ConfigurationManager.st
 
 @SupportedMethods({ RequestMethod.GET })
 public class PokerConfigPage extends JiraWebActionSupport {
+    private static final Logger log = LoggerFactory.getLogger(PokerConfigPage.class);
 
 	//List of allowed projects
 	private List<String> allowedProjects = new ArrayList<>();

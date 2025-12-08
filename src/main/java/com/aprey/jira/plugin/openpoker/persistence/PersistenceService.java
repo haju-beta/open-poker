@@ -26,8 +26,10 @@ import com.aprey.jira.plugin.openpoker.PokerSession;
 import com.aprey.jira.plugin.openpoker.SessionStatus;
 import com.atlassian.activeobjects.external.ActiveObjects;
 import com.atlassian.jira.user.ApplicationUser;
-import com.atlassian.plugin.spring.scanner.annotation.component.Scanned;
-import com.atlassian.plugin.spring.scanner.annotation.imports.ComponentImport;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -36,40 +38,37 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.inject.Inject;
-import javax.inject.Named;
+
 import javax.transaction.Transactional;
-import lombok.extern.slf4j.Slf4j;
 
 @Transactional
-@Scanned
-@Named
-@Slf4j
+@Component
 public class PersistenceService {
+    private static final Logger log = LoggerFactory.getLogger(PersistenceService.class);
 
-    @ComponentImport
-    private final ActiveObjects ao;
-    private final EntityToObjConverter converter;
+    private final ActiveObjects activeObjects;
+    private final EntityToObjConverter entityToObjConverter;
     private final QueryBuilderService queryBuilder;
     private final IssueServiceFacade issueServiceFacade;
-    private final EstimationDeckService deckService;
+    private final EstimationDeckService estimationDeckService;
 
     @Inject
-    public PersistenceService(ActiveObjects ao, EntityToObjConverter converter,
+    public PersistenceService(ActiveObjects activeObjects, EntityToObjConverter entityToObjConverter,
                               QueryBuilderService queryBuilderService,
                               IssueServiceFacade issueServiceFacade,
                               EstimationDeckService estimationDeckService) {
-        this.ao = ao;
-        this.converter = converter;
+        this.activeObjects = activeObjects;
+        this.entityToObjConverter = entityToObjConverter;
         this.queryBuilder = queryBuilderService;
         this.issueServiceFacade = issueServiceFacade;
-        this.deckService = estimationDeckService;
+        this.estimationDeckService = estimationDeckService;
     }
 
     public void startSession(String issueId, long userId, EstimationUnit estimationUnit) {
         if (getActiveSessionEntity(issueId).isPresent()) {
             return;
         }
-        final PokerSessionEntity session = ao.create(PokerSessionEntity.class);
+        final PokerSessionEntity session = activeObjects.create(PokerSessionEntity.class);
         session.setIssueId(issueId);
         session.setModeratorId(userId);
         session.setSessionStatus(SessionStatus.IN_PROGRESS);
@@ -84,7 +83,7 @@ public class PersistenceService {
             return;
         }
         Optional<EstimateEntity> existingEstimationOpt = findEstimate(estimatorId, sessionOpt.get());
-        final EstimateEntity estimate = existingEstimationOpt.orElseGet(() -> ao.create(EstimateEntity.class));
+        final EstimateEntity estimate = existingEstimationOpt.orElseGet(() -> activeObjects.create(EstimateEntity.class));
 
         estimate.setEstimatorId(estimatorId);
         estimate.setGradeId(gradeId);
@@ -135,7 +134,7 @@ public class PersistenceService {
     }
 
     private EstimationGrade getEstimationGrade(int estimationId, EstimationUnit estimationUnit) {
-        return deckService.getDeck(estimationUnit).getGrade(estimationId);
+        return estimationDeckService.getDeck(estimationUnit).getGrade(estimationId);
     }
 
     private void saveFinalEstimate(String estimate, String issueId) {
@@ -147,7 +146,7 @@ public class PersistenceService {
     }
 
     private Optional<FinalEstEntity> findFinalEstimateEntity(String issueId) {
-        FinalEstEntity[] estimates = ao.find(FinalEstEntity.class, queryBuilder.whereIssuerId(issueId));
+        FinalEstEntity[] estimates = activeObjects.find(FinalEstEntity.class, queryBuilder.whereIssuerId(issueId));
         if (estimates.length == 0) {
             return Optional.empty();
         }
@@ -156,19 +155,19 @@ public class PersistenceService {
     }
 
     private FinalEstEntity getFinalEstimateEntity(String issueId) {
-        return findFinalEstimateEntity(issueId).orElse(ao.create(FinalEstEntity.class));
+        return findFinalEstimateEntity(issueId).orElse(activeObjects.create(FinalEstEntity.class));
     }
 
     private void deleteSessionAndEstimates(PokerSessionEntity session) {
         if (session.getEstimates() != null) {
-            Arrays.stream(session.getEstimates()).forEach(ao::delete);
+            Arrays.stream(session.getEstimates()).forEach(activeObjects::delete);
         }
 
-        ao.delete(session);
+        activeObjects.delete(session);
     }
 
     public void deleteSessions(String issueId) {
-        PokerSessionEntity[] sessions = ao.find(PokerSessionEntity.class,
+        PokerSessionEntity[] sessions = activeObjects.find(PokerSessionEntity.class,
                                                 queryBuilder.whereIssuerId(issueId));
         if (sessions == null) {
             return;
@@ -182,7 +181,7 @@ public class PersistenceService {
     }
 
     private Optional<EstimateEntity> findEstimate(final long estimatorId, final PokerSessionEntity session) {
-        EstimateEntity[] estimates = ao.find(EstimateEntity.class,
+        EstimateEntity[] estimates = activeObjects.find(EstimateEntity.class,
                                              queryBuilder.estimateWhereEstimatorIdAndSessionId(estimatorId, session));
         if (estimates.length == 0) {
             return Optional.empty();
@@ -192,7 +191,7 @@ public class PersistenceService {
     }
 
     private Optional<PokerSessionEntity> getActiveSessionEntity(String issueId) {
-        PokerSessionEntity[] sessions = ao.find(PokerSessionEntity.class,
+        PokerSessionEntity[] sessions = activeObjects.find(PokerSessionEntity.class,
                                                 queryBuilder.sessionWhereIssueIdAndStatus(issueId,
                                                                                           SessionStatus.IN_PROGRESS));
         if (sessions.length == 0) {
@@ -203,7 +202,7 @@ public class PersistenceService {
     }
 
     public Optional<PokerSession> getActiveSession(String issueId) {
-        return getActiveSessionEntity(issueId).map(converter::toObj);
+        return getActiveSessionEntity(issueId).map(entityToObjConverter::toObj);
     }
 
     public Optional<PokerSession> getLatestCompletedSession(String issueId) {
@@ -213,11 +212,11 @@ public class PersistenceService {
                         .findAny();
 
         return findSessionByIssueIdAndStatus(issueId, SessionStatus.FINISHED, theLatestSessionFinder).map(
-                converter::toObj);
+                entityToObjConverter::toObj);
     }
 
     private List<PokerSessionEntity> getAllSessions(String issueId) {
-        PokerSessionEntity[] sessions = ao.find(PokerSessionEntity.class,
+        PokerSessionEntity[] sessions = activeObjects.find(PokerSessionEntity.class,
                                                 queryBuilder.whereIssuerId(issueId));
 
         return reverseOrderSessions(Arrays.stream(sessions)).collect(Collectors.toList());
@@ -230,7 +229,7 @@ public class PersistenceService {
     private Optional<PokerSessionEntity> findSessionByIssueIdAndStatus(String issueId, SessionStatus status,
                                                                        Function<List<PokerSessionEntity>,
                                                                                Optional<PokerSessionEntity>> sessionFinder) {
-        PokerSessionEntity[] sessions = ao.find(PokerSessionEntity.class,
+        PokerSessionEntity[] sessions = activeObjects.find(PokerSessionEntity.class,
                                                 queryBuilder.sessionWhereIssueIdAndStatus(issueId, status));
 
         if (sessions.length == 0) {

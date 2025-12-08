@@ -22,16 +22,13 @@ package com.aprey.jira.plugin.openpoker.api;
 import com.atlassian.jira.avatar.Avatar;
 import com.atlassian.jira.avatar.AvatarService;
 import com.atlassian.jira.user.ApplicationUser;
-import com.atlassian.plugin.spring.scanner.annotation.component.Scanned;
-import com.atlassian.plugin.spring.scanner.annotation.imports.ComponentImport;
-import javax.inject.Inject;
-import javax.inject.Named;
+import org.springframework.stereotype.Component;
 
-@Scanned
-@Named
+import javax.inject.Inject;
+
+@Component
 public class UserConverter {
 
-    @ComponentImport
     private final AvatarService avatarService;
 
     @Inject
