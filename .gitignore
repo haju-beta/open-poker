@@ -1,1 +1,4 @@
 /target/
+
+# NVD API key for dependency-check
+/.env

@@ -22,6 +22,42 @@ issue. Only the moderator can stop an active session; issue viewers may vote,
 terminate a session, or apply an estimate. Updating Story Points additionally
 requires Jira's issue-update validation. Forms use Jira XSRF tokens.
 
+### Dependency vulnerability scanning
+
+OWASP Dependency-Check runs during Maven's `verify` phase and fails the build
+for findings with a CVSS score of 7 or higher. To export the NVD key from the
+ignored `.env` file and run the scan without leaving the key in your shell:
+
+```sh
+(set -a; . ./.env && set +a && atlas-mvn verify)
+```
+
+Only source a trusted `.env` file: it is executed as shell code. Alternatively,
+set `NVD_API_KEY` in the environment, for example using your CI secret manager.
+Do not run Maven in debug mode (`-X`), as it can expose the key in logs.
+The first NVD download can take considerable time. The HTML report is written
+to `target/dependency-check-report.html`. The scanner downloads vulnerability
+data and may query external services using dependency identifiers; review your
+organization's network and privacy requirements before running it.
+
+The scan includes runtime dependencies and resources, but excludes Jira-provided
+and other provided-scope dependencies, as well as test-scoped Maven dependencies.
+For a separate scan that includes those dependencies, run:
+
+```sh
+(set -a; . ./.env && set +a && atlas-mvn -Pfull-dependency-scan dependency-check:check)
+```
+
+The full scan writes `target/dependency-check-full/dependency-check-report.html`
+and also fails on CVSS 7 or higher. Provided dependencies are resolved for the
+build and may not match the libraries in the deployed Jira installation; assess
+the installation separately. Some dependencies contain .NET assemblies; their
+analysis requires a .NET 8 runtime or SDK. Review analyzer errors and warnings
+for incomplete coverage and findings for false positives. A listed file without
+an identified package or version, such as the bundled Chart.js in the current
+report, has not necessarily been checked against the correct advisories.
+`atlas-package` alone does not run the `verify` phase.
+
 [![Demo](https://img.youtube.com/vi/61iEyZg8JZw/maxresdefault.jpg)](https://youtu.be/x3JumyxaRho)
 
 ### Donation
