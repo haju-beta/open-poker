@@ -20,12 +20,13 @@
 package com.aprey.jira.plugin.openpoker.api;
 
 import com.aprey.jira.plugin.openpoker.persistence.PersistenceService;
+import com.atlassian.jira.user.ApplicationUser;
 import jakarta.servlet.http.HttpServletRequest;
 
 public class DeleteSessionProcessor implements ActionProcessor {
 
     @Override
-    public void process(PersistenceService persistenceService, HttpServletRequest request, String issueId) {
+    public void process(PersistenceService persistenceService, HttpServletRequest request, String issueId, ApplicationUser user) {
         persistenceService.deleteSessions(issueId);
     }
 }

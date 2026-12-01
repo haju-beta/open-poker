@@ -14,9 +14,13 @@ to support existing installations; verify upgrades on a backup before deployment
 
 The Jira 11 migration is not yet validated in a running Jira instance or a
 multi-node cluster. Do not deploy it to production until those checks and a
-security review have been completed. The inherited request handlers trust a
-client-supplied user ID and need server-side authentication and issue permission
-checks. The bundled Chart.js 2.9.4 also remains to be upgraded and validated.
+security review have been completed. The bundled Chart.js 2.9.4 also remains to
+be upgraded and validated.
+
+Poker requests use the signed-in Jira user and require permission to view the
+issue. Only the moderator can stop an active session; issue viewers may vote,
+terminate a session, or apply an estimate. Updating Story Points additionally
+requires Jira's issue-update validation. Forms use Jira XSRF tokens.
 
 [![Demo](https://img.youtube.com/vi/61iEyZg8JZw/maxresdefault.jpg)](https://youtu.be/x3JumyxaRho)
 

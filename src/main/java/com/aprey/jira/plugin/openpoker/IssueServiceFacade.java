@@ -51,12 +51,12 @@ public class IssueServiceFacade {
         this.issueManager = issueManager;
     }
 
-    public void applyEstimate(String estimate, ApplicationUser user, String issueId) {
+    public boolean applyEstimate(String estimate, ApplicationUser user, String issueId) {
         Issue issue = issueManager.getIssueObject(issueId);
         Optional<CustomField> field = getField(issue);
         if (!field.isPresent()) {
             log.error("'Story Point' custom field does not exist");
-            return;
+            return true;
         }
         IssueInputParameters inputParameters = buildInputParams(field.get().getIdAsLong(), estimate);
         IssueService.UpdateValidationResult updateValidationResult = issueService
@@ -65,16 +65,17 @@ public class IssueServiceFacade {
         if (!updateValidationResult.isValid()) {
             log.error("Validation for updating story point is failed, errors: {}", updateValidationResult
                     .getErrorCollection().toString());
-            return;
+            return false;
         }
 
         IssueService.IssueResult updateResult = issueService.update(user, updateValidationResult);
         if (!updateResult.isValid()) {
             log.error("ISSUE has NOT been updated. Errors: {}\n" + updateResult.getErrorCollection().toString());
-            return;
+            return false;
         }
 
         log.info("The issue {} has been updated with a new story point value", issueId);
+        return true;
     }
 
     private IssueInputParameters buildInputParams(long fieldId, String estimate) {

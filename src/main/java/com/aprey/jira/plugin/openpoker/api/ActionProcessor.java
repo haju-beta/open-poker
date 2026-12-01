@@ -20,6 +20,7 @@
 package com.aprey.jira.plugin.openpoker.api;
 
 import com.aprey.jira.plugin.openpoker.persistence.PersistenceService;
+import com.atlassian.jira.user.ApplicationUser;
 import java.util.Optional;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -31,13 +32,9 @@ public interface ActionProcessor {
             return Optional.empty();
         }
 
-        try {
-            return Optional.of(Integer.parseInt(param));
-        } catch (NumberFormatException ignore) {
-            return Optional.empty();
-        }
+        return Optional.of(Integer.parseInt(param));
     }
 
     //TODO: persistanceService should be injected to prcossors instead of passing as parameter
-    void process(PersistenceService persistenceService, HttpServletRequest request, String issueId);
+    void process(PersistenceService persistenceService, HttpServletRequest request, String issueId, ApplicationUser user);
 }

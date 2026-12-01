@@ -20,10 +20,9 @@
 package com.aprey.jira.plugin.openpoker.api;
 
 import com.aprey.jira.plugin.openpoker.PokerSession;
-import com.aprey.jira.plugin.openpoker.UserNotFoundException;
 import com.aprey.jira.plugin.openpoker.persistence.PersistenceService;
+import com.atlassian.jira.issue.Issue;
 import com.atlassian.jira.user.ApplicationUser;
-import com.atlassian.jira.user.util.UserManager;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import jakarta.inject.Inject;
@@ -39,23 +38,29 @@ import jakarta.ws.rs.core.Response;
 public class PokerSessionResource {
 
     private final PersistenceService sessionService;
-    private final UserManager userManager;
+    private final RequestAccess requestAccess;
     private final UserConverter userConverter;
 
     @Inject
-    public PokerSessionResource(PersistenceService sessionService, UserManager userManager,
+    public PokerSessionResource(PersistenceService sessionService, RequestAccess requestAccess,
                                 UserConverter userConverter) {
         this.sessionService = sessionService;
-        this.userManager = userManager;
+        this.requestAccess = requestAccess;
         this.userConverter = userConverter;
     }
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     public Response get(@Context HttpServletRequest request) {
-        final String issueId = request.getParameter("issueId");
-        final ApplicationUser user = getUser(request);
-        Optional<PokerSession> activeSessionOpt = sessionService.getActiveSession(issueId);
+        final ApplicationUser user = requestAccess.currentUser();
+        if (user == null) {
+            return Response.status(Response.Status.UNAUTHORIZED).build();
+        }
+        Optional<Issue> issue = requestAccess.visibleIssue(user, request.getParameter("issueId"));
+        if (issue.isEmpty()) {
+            return Response.status(Response.Status.NOT_FOUND).build();
+        }
+        Optional<PokerSession> activeSessionOpt = sessionService.getActiveSession(issue.get().getKey());
         if (!activeSessionOpt.isPresent()) {
             return Response.status(Response.Status.NOT_FOUND).build();
         }
@@ -70,14 +75,4 @@ public class PokerSessionResource {
         return Response.ok(sessionDTO).build();
     }
 
-    private ApplicationUser getUser(HttpServletRequest request) {
-        final Long userId = Long.parseLong(request.getParameter("userId"));
-
-        return getUser(userId);
-    }
-
-    private ApplicationUser getUser(Long userId) {
-        return userManager.getUserById(userId).orElseThrow(() -> new UserNotFoundException(
-                "User with id " + userId + " is not found"));
-    }
 }

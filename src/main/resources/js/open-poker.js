@@ -119,12 +119,11 @@ function initiateChart(chartData) {
 
 function sync($, url) {
     var issueId = $("#open-poker-js-issueId").val()
-    var userId = $("#open-poker-js-userId").val()
     $.ajax({
         url: url,
         contentType: 'application/json; charset=utf-8',
         dataType: "json",
-        data: {issueId: issueId, userId: userId}
+        data: {issueId: issueId}
     }).done(function (data) {
         if (data.status === "IN_PROGRESS") {
             syncEstimators($, data.estimators);

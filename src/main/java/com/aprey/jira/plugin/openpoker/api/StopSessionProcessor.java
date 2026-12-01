@@ -20,24 +20,15 @@
 package com.aprey.jira.plugin.openpoker.api;
 
 import com.aprey.jira.plugin.openpoker.persistence.PersistenceService;
+import com.atlassian.jira.user.ApplicationUser;
 import java.util.Optional;
 import jakarta.servlet.http.HttpServletRequest;
 
 public class StopSessionProcessor implements ActionProcessor {
 
     @Override
-    public void process(PersistenceService persistenceService, HttpServletRequest request, String issueId) {
-        addEstimateIfExist(request, persistenceService, issueId);
-        persistenceService.stopSession(issueId);
-    }
-
-    private void addEstimateIfExist(HttpServletRequest request, PersistenceService persistenceService, String issueId) {
+    public void process(PersistenceService persistenceService, HttpServletRequest request, String issueId, ApplicationUser user) {
         final Optional<Integer> gradeId = getParam(request, "estimationGradeId");
-        if (!gradeId.isPresent()) {
-            return;
-        }
-        final long userId = Long.parseLong(request.getParameter("userId"));
-
-        persistenceService.addEstimate(issueId, userId, gradeId.get());
+        persistenceService.stopSession(issueId, user.getId(), gradeId);
     }
 }

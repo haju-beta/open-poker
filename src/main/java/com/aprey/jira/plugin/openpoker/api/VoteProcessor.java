@@ -20,21 +20,22 @@
 package com.aprey.jira.plugin.openpoker.api;
 
 import com.aprey.jira.plugin.openpoker.persistence.PersistenceService;
+import com.aprey.jira.plugin.openpoker.PokerRequestException;
+import com.atlassian.jira.user.ApplicationUser;
 import java.util.Optional;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 //TODO: cover with unit tests
 public class VoteProcessor implements ActionProcessor {
 
     @Override
-    public void process(PersistenceService persistenceService, HttpServletRequest request, String issueId) {
-        final long userId = Long.parseLong(request.getParameter("userId"));
-
+    public void process(PersistenceService persistenceService, HttpServletRequest request, String issueId, ApplicationUser user) {
         final Optional<Integer> gradeId = getParam(request, "estimationGradeId");
         if (!gradeId.isPresent()) {
-            return;
+            throw new PokerRequestException(HttpServletResponse.SC_BAD_REQUEST, "An estimation grade is required");
         }
 
-        persistenceService.addEstimate(issueId, userId, gradeId.get());
+        persistenceService.addEstimate(issueId, user.getId(), gradeId.get());
     }
 }

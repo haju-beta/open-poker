@@ -19,6 +19,9 @@ public class AllowedProjectsCondition extends AbstractWebCondition {
 	 */
 	@Override
 	public boolean shouldDisplay(ApplicationUser applicationUser, JiraHelper jiraHelper) {
+		if (applicationUser == null) {
+			return false;
+		}
 		List<String> allowedProjects = ConfigurationManager.getStoredAllowedProjects();
 		if ( allowedProjects.isEmpty() ) {
 			return true;

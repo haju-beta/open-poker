@@ -21,50 +21,33 @@ package com.aprey.jira.plugin.openpoker.api;
 
 import com.aprey.jira.plugin.openpoker.persistence.PersistenceService;
 import com.atlassian.jira.user.ApplicationUser;
-import com.atlassian.jira.user.util.UserManager;
-import java.util.Optional;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.Test;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 public class ApplyVoteProcessorTest {
 
     private static final String ISSUE_ID = "TEST-1";
-    private static final long USER_ID = 1;
     private static final int ESTIMATE_ID = 2;
 
     private final PersistenceService persistenceService = mock(PersistenceService.class);
-    private final UserManager userManager = mock(UserManager.class);
     private final HttpServletRequest request = mock(HttpServletRequest.class);
     private final ApplicationUser applicationUser = mock(ApplicationUser.class);
 
-    private final ApplyVoteProcessor applyVoteProcessor = new ApplyVoteProcessor(userManager);
+    private final ApplyVoteProcessor applyVoteProcessor = new ApplyVoteProcessor();
 
     @Test
     public void estimateIsAppliedAndSessionIsDeleted() {
-        when(request.getParameter("userId")).thenReturn(String.valueOf(USER_ID));
         when(request.getParameter("finalEstimateId")).thenReturn(String.valueOf(ESTIMATE_ID));
-        when(userManager.getUserById(USER_ID)).thenReturn(Optional.of(applicationUser));
 
-        applyVoteProcessor.process(persistenceService, request, ISSUE_ID);
+        applyVoteProcessor.process(persistenceService, request, ISSUE_ID, applicationUser);
 
         verify(persistenceService, times(1)).applyFinalEstimate(ISSUE_ID, ESTIMATE_ID,
                                                                 applicationUser);
     }
 
-    @Test
-    public void estimateIsNotAppliedIfUserIsNotFound() {
-        when(request.getParameter("userId")).thenReturn(String.valueOf(USER_ID));
-        when(request.getParameter("finalEstimateId")).thenReturn(String.valueOf(ESTIMATE_ID));
-        when(userManager.getUserById(USER_ID)).thenReturn(Optional.empty());
-
-        applyVoteProcessor.process(persistenceService, request, ISSUE_ID);
-
-        verifyNoInteractions(persistenceService);
-    }
 }

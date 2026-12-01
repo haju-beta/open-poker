@@ -8,6 +8,7 @@ import com.atlassian.jira.component.ComponentAccessor;
 import com.atlassian.jira.project.Project;
 import com.atlassian.jira.security.request.RequestMethod;
 import com.atlassian.jira.security.request.SupportedMethods;
+import com.atlassian.jira.security.xsrf.RequiresXsrfCheck;
 import com.atlassian.jira.web.action.JiraWebActionSupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +39,7 @@ public class PokerConfigPage extends JiraWebActionSupport {
 	 */
 	@Override
 	@SupportedMethods({ RequestMethod.POST })
+	@RequiresXsrfCheck
 	protected String doExecute() throws Exception {
 		String updatedAllowedProjects = getUpdatedAllowedProjects();
 		storeAllowedProjects(updatedAllowedProjects);

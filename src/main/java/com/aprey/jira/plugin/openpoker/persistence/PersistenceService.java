@@ -19,10 +19,12 @@
 
 package com.aprey.jira.plugin.openpoker.persistence;
 
+import com.aprey.jira.plugin.openpoker.Deck;
 import com.aprey.jira.plugin.openpoker.EstimationGrade;
 import com.aprey.jira.plugin.openpoker.EstimationUnit;
 import com.aprey.jira.plugin.openpoker.IssueServiceFacade;
 import com.aprey.jira.plugin.openpoker.PokerSession;
+import com.aprey.jira.plugin.openpoker.PokerRequestException;
 import com.aprey.jira.plugin.openpoker.SessionStatus;
 import com.atlassian.activeobjects.external.ActiveObjects;
 import com.atlassian.jira.user.ApplicationUser;
@@ -38,6 +40,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import jakarta.inject.Inject;
+import jakarta.servlet.http.HttpServletResponse;
 
 import jakarta.transaction.Transactional;
 
@@ -80,24 +83,36 @@ public class PersistenceService {
     public void addEstimate(String issueId, long estimatorId, int gradeId) {
         final Optional<PokerSessionEntity> sessionOpt = getActiveSessionEntity(issueId);
         if (!sessionOpt.isPresent()) {
-            return;
+            throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "No active estimation session");
         }
-        Optional<EstimateEntity> existingEstimationOpt = findEstimate(estimatorId, sessionOpt.get());
-        final EstimateEntity estimate = existingEstimationOpt.orElseGet(() -> activeObjects.create(EstimateEntity.class));
+        addEstimate(sessionOpt.get(), estimatorId, gradeId);
+    }
+
+    private void addEstimate(PokerSessionEntity session, long estimatorId, int gradeId) {
+        getEstimationGrade(gradeId, session.getUnitOfMeasure());
+        Optional<EstimateEntity> existingEstimationOpt = findEstimate(estimatorId, session);
+        if (existingEstimationOpt.isPresent()) {
+            throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "You have already voted");
+        }
+        final EstimateEntity estimate = activeObjects.create(EstimateEntity.class);
 
         estimate.setEstimatorId(estimatorId);
         estimate.setGradeId(gradeId);
-        estimate.setPokerSession(sessionOpt.get());
+        estimate.setPokerSession(session);
 
         estimate.save();
     }
 
-    public void stopSession(String issueId) {
+    public void stopSession(String issueId, long userId, Optional<Integer> gradeId) {
         final Optional<PokerSessionEntity> sessionOpt = getActiveSessionEntity(issueId);
         if (!sessionOpt.isPresent()) {
-            return;
+            throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "No active estimation session");
         }
         PokerSessionEntity session = sessionOpt.get();
+        if (!Long.valueOf(userId).equals(session.getModeratorId())) {
+            throw new PokerRequestException(HttpServletResponse.SC_FORBIDDEN, "Only the moderator can stop the session");
+        }
+        gradeId.ifPresent(id -> addEstimate(session, userId, id));
 
         if (session.getEstimates().length == 0) {
             deleteSessions(issueId);
@@ -118,15 +133,18 @@ public class PersistenceService {
     public void applyFinalEstimate(String issueId, int estimateId, ApplicationUser applicationUser) {
         List<PokerSessionEntity> orderedSessions = getAllSessions(issueId);
         if (orderedSessions.isEmpty()) {
-            log.error("No completed sessions for issue with id {}", issueId);
-            return;
+            throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "No completed estimation session");
         }
 
         PokerSessionEntity latestSession = orderedSessions.get(0);
+        if (latestSession.getSessionStatus() != SessionStatus.FINISHED) {
+            throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "No completed estimation session");
+        }
         EstimationGrade estimationGrade = getEstimationGrade(estimateId, latestSession.getUnitOfMeasure());
 
-        if (estimationGrade.isApplicable()) {
-            issueServiceFacade.applyEstimate(estimationGrade.getValue(), applicationUser, issueId);
+        if (estimationGrade.isApplicable()
+                && !issueServiceFacade.applyEstimate(estimationGrade.getValue(), applicationUser, issueId)) {
+            throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "The issue estimate could not be updated");
         }
 
         saveFinalEstimate(estimationGrade.getValue(), issueId);
@@ -134,7 +152,15 @@ public class PersistenceService {
     }
 
     private EstimationGrade getEstimationGrade(int estimationId, EstimationUnit estimationUnit) {
-        return estimationDeckService.getDeck(estimationUnit).getGrade(estimationId);
+        Deck deck = estimationDeckService.getDeck(estimationUnit);
+        if (deck == null) {
+            throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "Unknown estimation scale");
+        }
+        EstimationGrade grade = deck.getGrade(estimationId);
+        if (grade == null) {
+            throw new PokerRequestException(HttpServletResponse.SC_BAD_REQUEST, "Invalid estimation grade");
+        }
+        return grade;
     }
 
     private void saveFinalEstimate(String estimate, String issueId) {

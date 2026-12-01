@@ -21,38 +21,16 @@ package com.aprey.jira.plugin.openpoker.api;
 
 import com.aprey.jira.plugin.openpoker.persistence.PersistenceService;
 import com.atlassian.jira.user.ApplicationUser;
-import com.atlassian.jira.user.util.UserManager;
-import java.util.Optional;
-import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 @Component
 public class ApplyVoteProcessor implements ActionProcessor {
-    private static final Logger log = LoggerFactory.getLogger(ApplyVoteProcessor.class);
-
     private static final String ESTIMATE_FILED = "finalEstimateId";
-    private static final String USER_ID_FIELD = "userId";
-
-    private final UserManager userManager;
-
-    @Inject
-    public ApplyVoteProcessor(UserManager userManager) {
-        this.userManager = userManager;
-    }
 
     @Override
-    public void process(PersistenceService persistenceService, HttpServletRequest request, String issueId) {
-        final long userId = Long.parseLong(request.getParameter(USER_ID_FIELD));
+    public void process(PersistenceService persistenceService, HttpServletRequest request, String issueId, ApplicationUser user) {
         final int estimateId = Integer.parseInt(request.getParameter(ESTIMATE_FILED));
-        Optional<ApplicationUser> applicationUser = userManager.getUserById(userId);
-        if (!applicationUser.isPresent()) {
-            log.error("Application user is not found by {} id", userId);
-            return;
-        }
-
-        persistenceService.applyFinalEstimate(issueId, estimateId, applicationUser.get());
+        persistenceService.applyFinalEstimate(issueId, estimateId, user);
     }
 }

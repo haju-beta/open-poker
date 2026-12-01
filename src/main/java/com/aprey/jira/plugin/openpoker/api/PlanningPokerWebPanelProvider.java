@@ -26,6 +26,7 @@ import com.aprey.jira.plugin.openpoker.persistence.PersistenceService;
 import com.atlassian.jira.issue.Issue;
 import com.atlassian.jira.plugin.webfragment.contextproviders.AbstractJiraContextProvider;
 import com.atlassian.jira.plugin.webfragment.model.JiraHelper;
+import com.atlassian.jira.security.xsrf.XsrfTokenGenerator;
 import com.atlassian.jira.user.ApplicationUser;
 import java.util.HashMap;
 import java.util.List;
@@ -43,12 +44,14 @@ public class PlanningPokerWebPanelProvider extends AbstractJiraContextProvider {
 
     private final PersistenceService sessionService;
     private final UserConverter userConverter;
+    private final XsrfTokenGenerator xsrfTokenGenerator;
 
     @Inject
     public PlanningPokerWebPanelProvider(PersistenceService sessionService,
-                                         UserConverter userConverter) {
+                                         UserConverter userConverter, XsrfTokenGenerator xsrfTokenGenerator) {
         this.sessionService = sessionService;
         this.userConverter = userConverter;
+        this.xsrfTokenGenerator = xsrfTokenGenerator;
     }
 
     @Override
@@ -60,6 +63,7 @@ public class PlanningPokerWebPanelProvider extends AbstractJiraContextProvider {
         contextMap.put("contextPath", jiraHelper.getRequest().getContextPath());
         contextMap.put("issueId", issueId);
         contextMap.put("userId", applicationUser.getId());
+        contextMap.put("pokerXsrfToken", xsrfTokenGenerator.generateToken(jiraHelper.getRequest()));
         contextMap.put("estimationUnits", EstimationScale.getValues());
         sessionService.getFinaleEstimate(issueId).ifPresent(v -> contextMap.put("currentEstimate", v));
         return contextMap;

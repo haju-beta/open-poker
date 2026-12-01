@@ -22,8 +22,10 @@ package com.aprey.jira.plugin.openpoker.persistence;
 import com.aprey.jira.plugin.openpoker.EstimationUnit;
 import com.aprey.jira.plugin.openpoker.IssueServiceFacade;
 import com.aprey.jira.plugin.openpoker.PokerSession;
+import com.aprey.jira.plugin.openpoker.PokerRequestException;
 import com.aprey.jira.plugin.openpoker.SessionStatus;
 import com.atlassian.activeobjects.external.ActiveObjects;
+import com.atlassian.jira.user.ApplicationUser;
 import java.util.Optional;
 import net.java.ao.Query;
 import org.junit.Ignore;
@@ -31,6 +33,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -55,7 +58,7 @@ public class PersistenceServiceTest {
     private final Query sessionQuery = mock(Query.class);
     private final Query estimateQuery = mock(Query.class);
     private final EntityToObjConverter converter = mock(EntityToObjConverter.class);
-    private final EstimationDeckService deckService = mock(EstimationDeckService.class);
+    private final EstimationDeckService deckService = new EstimationDeckService();
 
     private final PersistenceService service = new PersistenceService(ao, converter, queryBuilder, issueServiceFacade,
                                                                       deckService);
@@ -95,6 +98,7 @@ public class PersistenceServiceTest {
 
         when(ao.find(eq(EstimateEntity.class), any())).thenReturn(new EstimateEntity[]{});
         when(ao.create(EstimateEntity.class)).thenReturn(estimateEntity);
+        when(sessionEntity.getUnitOfMeasure()).thenReturn(EstimationUnit.CLASSIC_PLANNING);
 
         service.addEstimate("TEST-1", 12L, 12);
 
@@ -105,20 +109,18 @@ public class PersistenceServiceTest {
     }
 
     @Test
-    public void existingEstimateIsUpdated() {
+    public void existingEstimateCannotBeReplaced() {
         //        TODO: replace any() with concrete equal
         when(ao.find(eq(PokerSessionEntity.class), any())).thenReturn(
                 new PokerSessionEntity[]{sessionEntity});
 
         when(ao.find(eq(EstimateEntity.class), any())).thenReturn(new EstimateEntity[]{estimateEntity});
+        when(sessionEntity.getUnitOfMeasure()).thenReturn(EstimationUnit.CLASSIC_PLANNING);
 
-        service.addEstimate("TEST-1", 12L, 12);
+        assertThrows(PokerRequestException.class, () -> service.addEstimate("TEST-1", 12L, 12));
 
         verify(ao, times(0)).create(eq(EstimateEntity.class));
-        verify(estimateEntity, times(1)).setEstimatorId(12L);
-        verify(estimateEntity, times(1)).setGradeId(12);
-        verify(estimateEntity, times(1)).setPokerSession(sessionEntity);
-        verify(estimateEntity, times(1)).save();
+        verifyNoInteractions(estimateEntity);
     }
 
     @Test
@@ -127,8 +129,9 @@ public class PersistenceServiceTest {
         when(ao.find(eq(PokerSessionEntity.class), eq(sessionQuery))).thenReturn(
                 new PokerSessionEntity[]{sessionEntity});
         when(sessionEntity.getEstimates()).thenReturn(new EstimateEntity[]{estimateEntity});
+        when(sessionEntity.getModeratorId()).thenReturn(USER_ID);
 
-        service.stopSession(ISSUE_ID);
+        service.stopSession(ISSUE_ID, USER_ID, Optional.empty());
 
         verify(sessionEntity, times(1)).setSessionStatus(SessionStatus.FINISHED);
         verify(sessionEntity, times(1)).setCompletionDate(anyLong());
@@ -140,12 +143,13 @@ public class PersistenceServiceTest {
         when(queryBuilder.sessionWhereIssueIdAndStatus(ISSUE_ID, SessionStatus.IN_PROGRESS)).thenReturn(sessionQuery);
         when(ao.find(PokerSessionEntity.class, sessionQuery)).thenReturn(new PokerSessionEntity[]{sessionEntity});
         when(sessionEntity.getEstimates()).thenReturn(new EstimateEntity[]{});
+        when(sessionEntity.getModeratorId()).thenReturn(USER_ID);
 
         final Query allSessionsQuery = mock(Query.class);
         when(queryBuilder.whereIssuerId(ISSUE_ID)).thenReturn(allSessionsQuery);
         when(ao.find(PokerSessionEntity.class, allSessionsQuery)).thenReturn(new PokerSessionEntity[]{sessionEntity});
 
-        service.stopSession(ISSUE_ID);
+        service.stopSession(ISSUE_ID, USER_ID, Optional.empty());
 
         verify(ao, times(1)).delete(sessionEntity);
         verify(sessionEntity, times(0)).setSessionStatus(SessionStatus.FINISHED);
@@ -176,8 +180,44 @@ public class PersistenceServiceTest {
         when(ao.find(eq(PokerSessionEntity.class), eq(sessionQuery))).thenReturn(
                 new PokerSessionEntity[]{});
 
-        service.stopSession(ISSUE_ID);
+        assertThrows(PokerRequestException.class, () -> service.stopSession(ISSUE_ID, USER_ID, Optional.empty()));
         verifyNoInteractions(sessionEntity);
+    }
+
+    @Test
+    public void nonModeratorCannotStopOrSubmitEstimate() {
+        when(queryBuilder.sessionWhereIssueIdAndStatus(ISSUE_ID, SessionStatus.IN_PROGRESS)).thenReturn(sessionQuery);
+        when(ao.find(PokerSessionEntity.class, sessionQuery)).thenReturn(new PokerSessionEntity[]{sessionEntity});
+        when(sessionEntity.getModeratorId()).thenReturn(USER_ID);
+
+        assertThrows(PokerRequestException.class, () -> service.stopSession(ISSUE_ID, ESTIMATOR_ID, Optional.of(GRADE_ID)));
+        verify(ao, times(0)).create(EstimateEntity.class);
+        verify(sessionEntity, times(0)).setSessionStatus(SessionStatus.FINISHED);
+    }
+
+    @Test
+    public void invalidGradeIsNotStored() {
+        when(queryBuilder.sessionWhereIssueIdAndStatus(ISSUE_ID, SessionStatus.IN_PROGRESS)).thenReturn(sessionQuery);
+        when(ao.find(PokerSessionEntity.class, sessionQuery)).thenReturn(new PokerSessionEntity[]{sessionEntity});
+        when(sessionEntity.getUnitOfMeasure()).thenReturn(EstimationUnit.CLASSIC_PLANNING);
+
+        assertThrows(PokerRequestException.class, () -> service.addEstimate(ISSUE_ID, USER_ID, 999));
+        verify(ao, times(0)).create(EstimateEntity.class);
+    }
+
+    @Test
+    public void failedIssueUpdatePreservesSessions() {
+        Query allSessionsQuery = mock(Query.class);
+        ApplicationUser user = mock(ApplicationUser.class);
+        when(queryBuilder.whereIssuerId(ISSUE_ID)).thenReturn(allSessionsQuery);
+        when(ao.find(PokerSessionEntity.class, allSessionsQuery)).thenReturn(new PokerSessionEntity[]{sessionEntity});
+        when(sessionEntity.getSessionStatus()).thenReturn(SessionStatus.FINISHED);
+        when(sessionEntity.getUnitOfMeasure()).thenReturn(EstimationUnit.CLASSIC_PLANNING);
+        when(issueServiceFacade.applyEstimate("1", user, ISSUE_ID)).thenReturn(false);
+
+        assertThrows(PokerRequestException.class, () -> service.applyFinalEstimate(ISSUE_ID, 2, user));
+        verify(ao, times(0)).delete(sessionEntity);
+        verify(ao, times(0)).create(FinalEstEntity.class);
     }
 
     @Test
