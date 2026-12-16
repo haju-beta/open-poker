@@ -62,7 +62,6 @@ public class PlanningPokerWebPanelProvider extends AbstractJiraContextProvider {
         sessionOpt.ifPresent(pokerSession -> buildSessionView(pokerSession, contextMap, applicationUser));
         contextMap.put("contextPath", jiraHelper.getRequest().getContextPath());
         contextMap.put("issueId", issueId);
-        contextMap.put("userId", applicationUser.getId());
         contextMap.put("pokerXsrfToken", xsrfTokenGenerator.generateToken(jiraHelper.getRequest()));
         contextMap.put("estimationUnits", EstimationScale.getValues());
         sessionService.getFinaleEstimate(issueId).ifPresent(v -> contextMap.put("currentEstimate", v));
@@ -80,6 +79,9 @@ public class PlanningPokerWebPanelProvider extends AbstractJiraContextProvider {
                                                .build();
 
         contextMap.put("viewDTO", viewDTO);
+        Long currentUserId = currentUser.getId();
+        contextMap.put("isModerator", currentUserId != null
+                && currentUserId.equals(session.getModerator().getId()));
     }
 
     private EstimationViewDTO buildEstimationView(PokerSession session, ApplicationUser currentUser) {

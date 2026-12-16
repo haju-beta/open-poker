@@ -81,7 +81,7 @@ $webResourceManager.requireResource("com.aprey.jira.plugin.openpoker.open-poker:
             #if(!$viewDTO.getEstimation().isAlreadyVoted())
                 <input name="action" type="submit" value="Vote" class="aui-button aui-button-split-main"/>
             #end
-            #if($userId == $viewDTO.getSession().getModerator().getId())
+            #if($isModerator)
                 <input name="action" type="submit" value="Stop Estimation" class="aui-button"/>
             #end
             <input name="action" type="submit" value="Terminate" class="aui-button open-poker-terminate-estimation-btn"

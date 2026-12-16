@@ -26,17 +26,21 @@ import com.aprey.jira.plugin.openpoker.PokerRequestException;
 import com.aprey.jira.plugin.openpoker.SessionStatus;
 import com.atlassian.activeobjects.external.ActiveObjects;
 import com.atlassian.jira.user.ApplicationUser;
+import com.atlassian.sal.api.transaction.TransactionCallback;
 import java.util.Optional;
 import net.java.ao.Query;
+import org.junit.Before;
 import org.junit.Ignore;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -63,6 +67,14 @@ public class PersistenceServiceTest {
     private final PersistenceService service = new PersistenceService(ao, converter, queryBuilder, issueServiceFacade,
                                                                       deckService);
 
+    @Before
+    public void executeTransactionCallbacks() {
+        when(ao.executeInTransaction(any())).thenAnswer(invocation -> {
+            TransactionCallback<?> callback = invocation.getArgument(0);
+            return callback.doInTransaction();
+        });
+    }
+
     @Test
     public void sessionIsStarted() {
         when(queryBuilder.sessionWhereIssueIdAndStatus(ISSUE_ID, SessionStatus.IN_PROGRESS)).thenReturn(sessionQuery);
@@ -88,6 +100,15 @@ public class PersistenceServiceTest {
 
         verifyNoInteractions(sessionEntity);
         verify(ao, times(0)).create(eq(PokerSessionEntity.class));
+    }
+
+    @Test
+    public void transactionFailureIsPropagated() {
+        RuntimeException failure = new RuntimeException("Transaction failed");
+        doThrow(failure).when(ao).executeInTransaction(any());
+
+        assertSame(failure, assertThrows(RuntimeException.class, () -> service.getActiveSession(ISSUE_ID)));
+        verifyNoInteractions(queryBuilder);
     }
 
     @Test
@@ -151,6 +172,7 @@ public class PersistenceServiceTest {
 
         service.stopSession(ISSUE_ID, USER_ID, Optional.empty());
 
+        verify(ao, times(1)).executeInTransaction(any());
         verify(ao, times(1)).delete(sessionEntity);
         verify(sessionEntity, times(0)).setSessionStatus(SessionStatus.FINISHED);
         verify(sessionEntity, times(0)).setCompletionDate(anyLong());

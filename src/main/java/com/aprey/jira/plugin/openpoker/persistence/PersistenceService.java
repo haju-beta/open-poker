@@ -42,9 +42,6 @@ import java.util.stream.Stream;
 import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletResponse;
 
-import jakarta.transaction.Transactional;
-
-@Transactional
 @Component
 public class PersistenceService {
     private static final Logger log = LoggerFactory.getLogger(PersistenceService.class);
@@ -68,24 +65,30 @@ public class PersistenceService {
     }
 
     public void startSession(String issueId, long userId, EstimationUnit estimationUnit) {
-        if (getActiveSessionEntity(issueId).isPresent()) {
-            return;
-        }
-        final PokerSessionEntity session = activeObjects.create(PokerSessionEntity.class);
-        session.setIssueId(issueId);
-        session.setModeratorId(userId);
-        session.setSessionStatus(SessionStatus.IN_PROGRESS);
-        session.setUnitOfMeasure(estimationUnit);
+        activeObjects.executeInTransaction(() -> {
+            if (getActiveSessionEntity(issueId).isPresent()) {
+                return null;
+            }
+            final PokerSessionEntity session = activeObjects.create(PokerSessionEntity.class);
+            session.setIssueId(issueId);
+            session.setModeratorId(userId);
+            session.setSessionStatus(SessionStatus.IN_PROGRESS);
+            session.setUnitOfMeasure(estimationUnit);
 
-        session.save();
+            session.save();
+            return null;
+        });
     }
 
     public void addEstimate(String issueId, long estimatorId, int gradeId) {
-        final Optional<PokerSessionEntity> sessionOpt = getActiveSessionEntity(issueId);
-        if (!sessionOpt.isPresent()) {
-            throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "No active estimation session");
-        }
-        addEstimate(sessionOpt.get(), estimatorId, gradeId);
+        activeObjects.executeInTransaction(() -> {
+            final Optional<PokerSessionEntity> sessionOpt = getActiveSessionEntity(issueId);
+            if (!sessionOpt.isPresent()) {
+                throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "No active estimation session");
+            }
+            addEstimate(sessionOpt.get(), estimatorId, gradeId);
+            return null;
+        });
     }
 
     private void addEstimate(PokerSessionEntity session, long estimatorId, int gradeId) {
@@ -104,51 +107,58 @@ public class PersistenceService {
     }
 
     public void stopSession(String issueId, long userId, Optional<Integer> gradeId) {
-        final Optional<PokerSessionEntity> sessionOpt = getActiveSessionEntity(issueId);
-        if (!sessionOpt.isPresent()) {
-            throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "No active estimation session");
-        }
-        PokerSessionEntity session = sessionOpt.get();
-        if (!Long.valueOf(userId).equals(session.getModeratorId())) {
-            throw new PokerRequestException(HttpServletResponse.SC_FORBIDDEN, "Only the moderator can stop the session");
-        }
-        gradeId.ifPresent(id -> addEstimate(session, userId, id));
+        activeObjects.executeInTransaction(() -> {
+            final Optional<PokerSessionEntity> sessionOpt = getActiveSessionEntity(issueId);
+            if (!sessionOpt.isPresent()) {
+                throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "No active estimation session");
+            }
+            PokerSessionEntity session = sessionOpt.get();
+            if (!Long.valueOf(userId).equals(session.getModeratorId())) {
+                throw new PokerRequestException(HttpServletResponse.SC_FORBIDDEN, "Only the moderator can stop the session");
+            }
+            gradeId.ifPresent(id -> addEstimate(session, userId, id));
 
-        if (session.getEstimates().length == 0) {
-            deleteSessions(issueId);
-            return;
-        }
+            if (session.getEstimates().length == 0) {
+                deleteSessionsForIssue(issueId);
+                return null;
+            }
 
-        session.setSessionStatus(SessionStatus.FINISHED);
-        session.setCompletionDate(System.currentTimeMillis());
+            session.setSessionStatus(SessionStatus.FINISHED);
+            session.setCompletionDate(System.currentTimeMillis());
 
-        session.save();
+            session.save();
+            return null;
+        });
     }
 
     public Optional<String> getFinaleEstimate(String issueId) {
-        return findFinalEstimateEntity(issueId).map(e -> Optional.ofNullable(e.getEstimateValue()))
-                                               .orElse(issueServiceFacade.getStoryPoints(issueId));
+        return activeObjects.executeInTransaction(() ->
+                findFinalEstimateEntity(issueId).map(e -> Optional.ofNullable(e.getEstimateValue()))
+                                                .orElse(issueServiceFacade.getStoryPoints(issueId)));
     }
 
     public void applyFinalEstimate(String issueId, int estimateId, ApplicationUser applicationUser) {
-        List<PokerSessionEntity> orderedSessions = getAllSessions(issueId);
-        if (orderedSessions.isEmpty()) {
-            throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "No completed estimation session");
-        }
+        activeObjects.executeInTransaction(() -> {
+            List<PokerSessionEntity> orderedSessions = getAllSessions(issueId);
+            if (orderedSessions.isEmpty()) {
+                throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "No completed estimation session");
+            }
 
-        PokerSessionEntity latestSession = orderedSessions.get(0);
-        if (latestSession.getSessionStatus() != SessionStatus.FINISHED) {
-            throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "No completed estimation session");
-        }
-        EstimationGrade estimationGrade = getEstimationGrade(estimateId, latestSession.getUnitOfMeasure());
+            PokerSessionEntity latestSession = orderedSessions.get(0);
+            if (latestSession.getSessionStatus() != SessionStatus.FINISHED) {
+                throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "No completed estimation session");
+            }
+            EstimationGrade estimationGrade = getEstimationGrade(estimateId, latestSession.getUnitOfMeasure());
 
-        if (estimationGrade.isApplicable()
-                && !issueServiceFacade.applyEstimate(estimationGrade.getValue(), applicationUser, issueId)) {
-            throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "The issue estimate could not be updated");
-        }
+            if (estimationGrade.isApplicable()
+                    && !issueServiceFacade.applyEstimate(estimationGrade.getValue(), applicationUser, issueId)) {
+                throw new PokerRequestException(HttpServletResponse.SC_CONFLICT, "The issue estimate could not be updated");
+            }
 
-        saveFinalEstimate(estimationGrade.getValue(), issueId);
-        deleteSessions(orderedSessions);
+            saveFinalEstimate(estimationGrade.getValue(), issueId);
+            deleteSessions(orderedSessions);
+            return null;
+        });
     }
 
     private EstimationGrade getEstimationGrade(int estimationId, EstimationUnit estimationUnit) {
@@ -193,6 +203,13 @@ public class PersistenceService {
     }
 
     public void deleteSessions(String issueId) {
+        activeObjects.executeInTransaction(() -> {
+            deleteSessionsForIssue(issueId);
+            return null;
+        });
+    }
+
+    private void deleteSessionsForIssue(String issueId) {
         PokerSessionEntity[] sessions = activeObjects.find(PokerSessionEntity.class,
                                                 queryBuilder.whereIssuerId(issueId));
         if (sessions == null) {
@@ -228,17 +245,20 @@ public class PersistenceService {
     }
 
     public Optional<PokerSession> getActiveSession(String issueId) {
-        return getActiveSessionEntity(issueId).map(entityToObjConverter::toObj);
+        return activeObjects.executeInTransaction(() ->
+                getActiveSessionEntity(issueId).map(entityToObjConverter::toObj));
     }
 
     public Optional<PokerSession> getLatestCompletedSession(String issueId) {
-        Function<List<PokerSessionEntity>, Optional<PokerSessionEntity>> theLatestSessionFinder = sessionList ->
-                reverseOrderSessions(sessionList.stream())
-                        .limit(1)
-                        .findAny();
+        return activeObjects.executeInTransaction(() -> {
+            Function<List<PokerSessionEntity>, Optional<PokerSessionEntity>> theLatestSessionFinder = sessionList ->
+                    reverseOrderSessions(sessionList.stream())
+                            .limit(1)
+                            .findAny();
 
-        return findSessionByIssueIdAndStatus(issueId, SessionStatus.FINISHED, theLatestSessionFinder).map(
-                entityToObjConverter::toObj);
+            return findSessionByIssueIdAndStatus(issueId, SessionStatus.FINISHED, theLatestSessionFinder).map(
+                    entityToObjConverter::toObj);
+        });
     }
 
     private List<PokerSessionEntity> getAllSessions(String issueId) {
