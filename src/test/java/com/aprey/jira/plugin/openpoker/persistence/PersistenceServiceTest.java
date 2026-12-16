@@ -243,6 +243,81 @@ public class PersistenceServiceTest {
     }
 
     @Test
+    public void updatesExistingFinalEstimateWithoutCreatingAnotherEntity() {
+        Query issueQuery = mock(Query.class);
+        FinalEstEntity finalEstimate = mock(FinalEstEntity.class);
+        ApplicationUser user = mock(ApplicationUser.class);
+        prepareCompletedSession(issueQuery, user);
+        when(ao.find(FinalEstEntity.class, issueQuery)).thenReturn(new FinalEstEntity[]{finalEstimate});
+
+        service.applyFinalEstimate(ISSUE_ID, 2, user);
+
+        verify(ao, times(0)).create(FinalEstEntity.class);
+        verify(finalEstimate).setEstimateValue("1");
+        verify(finalEstimate).setIssueId(ISSUE_ID);
+        verify(finalEstimate).save();
+    }
+
+    @Test
+    public void createsFinalEstimateWhenNoneExists() {
+        Query issueQuery = mock(Query.class);
+        FinalEstEntity finalEstimate = mock(FinalEstEntity.class);
+        ApplicationUser user = mock(ApplicationUser.class);
+        prepareCompletedSession(issueQuery, user);
+        when(ao.find(FinalEstEntity.class, issueQuery)).thenReturn(new FinalEstEntity[]{});
+        when(ao.create(FinalEstEntity.class)).thenReturn(finalEstimate);
+
+        service.applyFinalEstimate(ISSUE_ID, 2, user);
+
+        verify(ao).create(FinalEstEntity.class);
+        verify(finalEstimate).setEstimateValue("1");
+        verify(finalEstimate).setIssueId(ISSUE_ID);
+        verify(finalEstimate).save();
+    }
+
+    @Test
+    public void returnsStoredFinalEstimateWithoutLookingUpStoryPoints() {
+        Query issueQuery = mock(Query.class);
+        FinalEstEntity finalEstimate = mock(FinalEstEntity.class);
+        when(queryBuilder.whereIssuerId(ISSUE_ID)).thenReturn(issueQuery);
+        when(ao.find(FinalEstEntity.class, issueQuery)).thenReturn(new FinalEstEntity[]{finalEstimate});
+        when(finalEstimate.getEstimateValue()).thenReturn("3");
+
+        assertEquals(Optional.of("3"), service.getFinaleEstimate(ISSUE_ID));
+        verifyNoInteractions(issueServiceFacade);
+    }
+
+    @Test
+    public void nullStoredFinalEstimateDoesNotFallBackToStoryPoints() {
+        Query issueQuery = mock(Query.class);
+        FinalEstEntity finalEstimate = mock(FinalEstEntity.class);
+        when(queryBuilder.whereIssuerId(ISSUE_ID)).thenReturn(issueQuery);
+        when(ao.find(FinalEstEntity.class, issueQuery)).thenReturn(new FinalEstEntity[]{finalEstimate});
+
+        assertEquals(Optional.empty(), service.getFinaleEstimate(ISSUE_ID));
+        verifyNoInteractions(issueServiceFacade);
+    }
+
+    @Test
+    public void looksUpStoryPointsWhenFinalEstimateDoesNotExist() {
+        Query issueQuery = mock(Query.class);
+        when(queryBuilder.whereIssuerId(ISSUE_ID)).thenReturn(issueQuery);
+        when(ao.find(FinalEstEntity.class, issueQuery)).thenReturn(new FinalEstEntity[]{});
+        when(issueServiceFacade.getStoryPoints(ISSUE_ID)).thenReturn(Optional.of("5"));
+
+        assertEquals(Optional.of("5"), service.getFinaleEstimate(ISSUE_ID));
+        verify(issueServiceFacade).getStoryPoints(ISSUE_ID);
+    }
+
+    private void prepareCompletedSession(Query issueQuery, ApplicationUser user) {
+        when(queryBuilder.whereIssuerId(ISSUE_ID)).thenReturn(issueQuery);
+        when(ao.find(PokerSessionEntity.class, issueQuery)).thenReturn(new PokerSessionEntity[]{sessionEntity});
+        when(sessionEntity.getSessionStatus()).thenReturn(SessionStatus.FINISHED);
+        when(sessionEntity.getUnitOfMeasure()).thenReturn(EstimationUnit.CLASSIC_PLANNING);
+        when(issueServiceFacade.applyEstimate("1", user, ISSUE_ID)).thenReturn(true);
+    }
+
+    @Test
     public void findsActiveSession() {
         PokerSession pokerSession = PokerSession.builder().build();
         when(queryBuilder.sessionWhereIssueIdAndStatus(ISSUE_ID, SessionStatus.IN_PROGRESS)).thenReturn(sessionQuery);

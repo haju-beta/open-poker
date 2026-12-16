@@ -134,7 +134,7 @@ public class PersistenceService {
     public Optional<String> getFinaleEstimate(String issueId) {
         return activeObjects.executeInTransaction(() ->
                 findFinalEstimateEntity(issueId).map(e -> Optional.ofNullable(e.getEstimateValue()))
-                                                .orElse(issueServiceFacade.getStoryPoints(issueId)));
+                                                .orElseGet(() -> issueServiceFacade.getStoryPoints(issueId)));
     }
 
     public void applyFinalEstimate(String issueId, int estimateId, ApplicationUser applicationUser) {
@@ -191,7 +191,7 @@ public class PersistenceService {
     }
 
     private FinalEstEntity getFinalEstimateEntity(String issueId) {
-        return findFinalEstimateEntity(issueId).orElse(activeObjects.create(FinalEstEntity.class));
+        return findFinalEstimateEntity(issueId).orElseGet(() -> activeObjects.create(FinalEstEntity.class));
     }
 
     private void deleteSessionAndEstimates(PokerSessionEntity session) {
