@@ -55,6 +55,12 @@
             <groupId>com.atlassian.jira</groupId>
             <artifactId>jira-core</artifactId>
             <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>jndi</groupId>
+                    <artifactId>jndi</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>com.atlassian.plugin</groupId>
